@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>四季キャスト帳</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="キャスト帳">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" id="ico" href="">
+<style>
+:root{--bg:#faf6f0;--card:#fff;--tx:#2a1d1d;--sub:#7a6a68;--ac:#9b1c2e;--ac2:#b8893a;--ln:#e8dfd3;--in:#f3ece2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171112;--card:#241a1c;--tx:#f3e9e4;--sub:#a99896;--ac:#d4485c;--ac2:#d9aa5a;--ln:#3a2c2e;--in:#2e2224;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171112;--card:#241a1c;--tx:#f3e9e4;--sub:#a99896;--ac:#d4485c;--ac2:#d9aa5a;--ln:#3a2c2e;--in:#2e2224;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding:12px 16px 8px;border-bottom:1px solid var(--ln)}
+h1{margin:0 0 8px;font-size:20px;color:var(--ac);letter-spacing:.05em;display:flex;justify-content:space-between;align-items:center}
+h1 small{font-size:11px;color:var(--sub);font-weight:400}
+input,textarea,button{font:inherit;color:inherit}
+input,textarea{width:100%;background:var(--in);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;outline:none}
+textarea{min-height:140px;resize:vertical}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tabs button{flex:1;border:0;background:none;padding:8px;border-bottom:2px solid transparent;color:var(--sub)}
+.tabs button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
+main{padding:12px 16px 110px;max-width:640px;margin:0 auto}
+.yr{margin:16px 0 6px;color:var(--ac2);font-weight:700;font-size:14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.card b{display:block}.card span{color:var(--sub);font-size:13px}
+.empty{text-align:center;color:var(--sub);padding:40px 10px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:58px;height:58px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-size:30px;box-shadow:0 4px 14px #0005;z-index:6}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px))}
+.sheet .in{max-width:640px;margin:0 auto}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--sub)}
+.btn{border:0;border-radius:10px;padding:11px 16px;background:var(--ac);color:#fff;font-weight:600}
+.btn.g{background:var(--in);color:var(--tx);border:1px solid var(--ln)}
+.btn.d{background:none;color:var(--ac);border:1px solid var(--ac)}
+.row{display:flex;gap:8px;margin-top:16px}.row .btn{flex:1}
+.scan{margin-top:8px;padding:14px;border:1.5px dashed var(--ac2);border-radius:14px;text-align:center}
+.scan p{margin:6px 0 0;font-size:12px;color:var(--sub)}
+.cast{width:100%;border-collapse:collapse;margin-top:8px}
+.cast td{padding:8px 4px;border-bottom:1px solid var(--ln);vertical-align:top}.cast td:first-child{color:var(--sub);width:42%;font-size:14px}
+.chip{display:inline-block;background:var(--in);border-radius:99px;padding:2px 10px;font-size:12px;margin:2px 4px 2px 0;color:var(--sub)}
+.note{font-size:12px;color:var(--sub);margin-top:14px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top button{background:none;border:0;color:var(--ac);font-size:16px;padding:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>🎭 四季キャスト帳</span><span><small id="st"></small> <button id="bkp" aria-label="バックアップ" style="background:none;border:0;font-size:18px">⚙️</button></span></h1>
+  <input id="q" type="search" placeholder="作品・劇場・俳優で検索">
+  <div class="tabs"><button id="t1" class="on">観劇記録</button><button id="t2">出演者</button></div>
+</header>
+<main id="main"></main>
+<button class="fab" id="add" aria-label="追加">＋</button>
+<div id="sheet" class="sheet" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[],tab=1,col=null,sample=null,mode='local';
+const LK='shiki_cast_v1';
+
+/* ホーム画面用アイコン */
+(function(){try{const c=document.createElement('canvas');c.width=c.height=180;const g=c.getContext('2d');g.fillStyle='#9b1c2e';g.fillRect(0,0,180,180);g.fillStyle='#e0b45f';g.font='96px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('四',90,98);$('#ico').href=c.toDataURL('image/png')}catch(e){}})();
+
+/* 保存層：ローカル → アカウント(db)が使えれば切替 */
+function loadLocal(){try{items=JSON.parse(localStorage.getItem(LK)||'[]')}catch(e){items=[]}}
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(items))}catch(e){}}
+async function put(it){
+  if(mode==='db'){try{await col.doc(it.id).set(it)}catch(e){alert('保存に失敗しました');}}
+  else{const i=items.findIndex(x=>x.id===it.id);i<0?items.push(it):items[i]=it;saveLocal();render()}
+}
+async function del(id){
+  if(mode==='db'){try{await col.doc(id).delete()}catch(e){alert('削除に失敗しました')}}
+  else{items=items.filter(x=>x.id!==id);saveLocal();render()}
+}
+async function connect(){
+  try{
+    const [user,db]=await Promise.all([claude.use('user'),claude.use('db')]);
+    try{sample=await claude.use('sample')}catch(e){}
+    if(!user||!db){setSt();return}
+    const id=await user.id();
+    col=db.collection('data/users/'+id);
+    const local=items.slice();
+    col.onSnapshot(s=>{
+      mode='db';items=s.docs.map(d=>d.data()).filter(x=>x&&x.id);setSt();render();
+    },()=>{mode='local';setSt()});
+    local.forEach(it=>col.doc(it.id).set(it).catch(()=>{}));
+    if(local.length){try{localStorage.removeItem(LK)}catch(e){}}
+  }catch(e){setSt()}
+}
+function setSt(){$('#st').textContent=mode==='db'?'☁ アカウント保存':'この端末に保存中'}
+
+/* 一覧 */
+function match(it,q){return !q||[it.title,it.theater,it.note,...(it.cast||[]).flatMap(c=>[c.role,c.actor])].join(' ').toLowerCase().includes(q)}
+function render(){
+  const q=$('#q').value.trim().toLowerCase(),m=$('#main');
+  $('#t1').classList.toggle('on',tab===1);$('#t2').classList.toggle('on',tab===2);
+  const list=items.filter(i=>match(i,q)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(tab===1){
+    if(!list.length){m.innerHTML='<div class="empty">'+(items.length?'該当する記録がありません':'まだ記録がありません。<br>右下の＋からキャスト表を登録しましょう。')+'</div>';return}
+    let h='',y='';
+    list.forEach(i=>{const yy=(i.date||'').slice(0,4)||'日付なし';if(yy!==y){y=yy;h+='<div class="yr">'+esc(yy)+'</div>'}
+      h+='<div class="card" data-id="'+esc(i.id)+'"><b>'+esc(i.title||'(作品名なし)')+'</b><span>'+esc(fmt(i.date))+'　'+esc(i.theater||'')+'</span></div>'});
+    m.innerHTML=h;
+    m.querySelectorAll('.card').forEach(c=>c.onclick=()=>detail(c.dataset.id));
+  }else{
+    const map={};
+    list.forEach(i=>(i.cast||[]).forEach(c=>{if(!c.actor)return;(map[c.actor]=map[c.actor]||[]).push({i,role:c.role})}));
+    const names=Object.keys(map).sort((a,b)=>map[b].length-map[a].length||a.localeCompare(b,'ja'));
+    if(!names.length){m.innerHTML='<div class="empty">出演者のデータがありません</div>';return}
+    m.innerHTML=names.map(n=>'<div class="card"><b>'+esc(n)+' <span>'+map[n].length+'回</span></b>'+map[n].sort((a,b)=>(b.i.date||'').localeCompare(a.i.date||'')).map(x=>'<span class="chip">'+esc(fmt(x.i.date))+' '+esc(x.i.title)+(x.role?'／'+esc(x.role):'')+'</span>').join('')+'</div>').join('');
+  }
+}
+function fmt(d){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?`${m[1]}年${+m[2]}月${+m[3]}日`:(d||'日付不明')}
+
+/* 詳細 */
+function open(h){const s=$('#sheet');s.innerHTML='<div class="in">'+h+'</div>';s.hidden=false;s.scrollTop=0}
+function close(){$('#sheet').hidden=true}
+function detail(id){
+  const i=items.find(x=>x.id===id);if(!i)return;
+  open('<div class="top"><button id="bk">‹ 戻る</button><button id="ed">編集</button></div><h2 style="margin:8px 0 2px">'+esc(i.title)+'</h2><div style="color:var(--sub)">'+esc(fmt(i.date))+'　'+esc(i.theater||'')+'</div>'
+   +'<table class="cast">'+(i.cast||[]).map(c=>'<tr><td>'+esc(c.role)+'</td><td>'+esc(c.actor)+'</td></tr>').join('')+'</table>'
+   +(i.note?'<div class="note">メモ：'+esc(i.note)+'</div>':''));
+  $('#bk').onclick=close;$('#ed').onclick=()=>editor(i);
+}
+
+/* 編集・スキャン */
+function editor(i){
+  i=i||{id:'s'+Date.now()+Math.random().toString(36).slice(2,6),date:new Date().toISOString().slice(0,10),title:'',theater:'',cast:[],note:''};
+  const isNew=!items.some(x=>x.id===i.id);
+  open('<div class="top"><button id="bk">キャンセル</button></div><h2 style="margin:4px 0">'+(isNew?'観劇を記録':'記録を編集')+'</h2>'
+   +(sample?'<div class="scan"><input id="ph" type="file" accept="image/*" hidden><button class="btn" id="sc">📷 キャスト表を撮影・選択</button><p id="sm">写真から作品名・日付・劇場・出演者を自動で読み取ります</p></div>':'<div class="scan"><p id="sm" style="margin:0">📷 出演者欄をタップし、メニューの「テキストをスキャン」でキャスト表をカメラで読み取れます（iPhoneの機能）。</p></div>')
+   +'<label>観劇日</label><input id="fd" type="date" value="'+esc(i.date)+'">'
+   +'<label>作品名</label><input id="ft" value="'+esc(i.title)+'" placeholder="例：ライオンキング">'
+   +'<label>劇場</label><input id="fh" value="'+esc(i.theater)+'" placeholder="例：四季劇場［秋］">'
+   +'<label>出演者（1行に「役名／俳優名」）</label><textarea id="fc">'+esc((i.cast||[]).map(c=>c.role+'／'+c.actor).join('\n'))+'</textarea>'
+   +'<label>メモ</label><input id="fn" value="'+esc(i.note)+'">'
+   +'<div class="row">'+(isNew?'':'<button class="btn d" id="dl">削除</button>')+'<button class="btn" id="sv">保存</button></div>');
+  $('#bk').onclick=close;
+  if($('#sc')){$('#sc').onclick=()=>$('#ph').click();
+  $('#ph').onchange=e=>scan(e.target.files[0]);}
+  $('#sv').onclick=async()=>{
+    i.date=$('#fd').value;i.title=$('#ft').value.trim();i.theater=$('#fh').value.trim();i.note=$('#fn').value.trim();
+    i.cast=$('#fc').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.search(/[／\/\t]/);return k<0?{role:'',actor:l}:{role:l.slice(0,k).trim(),actor:l.slice(k+1).trim()}});
+    if(!i.title){alert('作品名を入力してください');return}
+    await put(i);close();
+  };
+  if($('#dl'))$('#dl').onclick=async()=>{if(confirm('この記録を削除しますか？')){await del(i.id);close()}};
+}
+function shrink(f){return new Promise((ok,ng)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const r=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*r;c.height=im.height*r;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ng(),'image/jpeg',.85)};im.onerror=ng;im.src=u})}
+async function scan(f){
+  const sm=$('#sm');if(!f)return;
+  if(!sample){sm.textContent='自動読み取りはこの環境で利用できません。手入力してください。';return}
+  try{
+    sm.textContent='読み取り中…';
+    const b=await shrink(f);
+    const r=await sample.json('これは劇団四季のキャスト表の写真です。内容を読み取り、次のJSONのみを返してください（説明やコードブロック不要）。{"title":"作品名","date":"YYYY-MM-DD（不明なら空文字）","theater":"劇場名（不明なら空文字）","cast":[{"role":"役名","actor":"俳優名"}]}。キャストの記載順を保ち、読み取れない文字は推測せず空にしてください。',{images:[b],modelTier:'default',cache:false});
+    if(r.title&&!$('#ft').value)$('#ft').value=r.title;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))$('#fd').value=r.date;
+    if(r.theater&&!$('#fh').value)$('#fh').value=r.theater;
+    if(Array.isArray(r.cast))$('#fc').value=r.cast.map(c=>(c.role||'')+'／'+(c.actor||'')).join('\n');
+    sm.textContent='読み取り完了。内容を確認・修正して保存してください。';
+  }catch(e){sm.textContent='読み取りに失敗しました。もう一度撮影するか、手入力してください。'}
+}
+
+function backup(){
+  open('<div class="top"><button id="bk">‹ 戻る</button></div><h2 style="margin:4px 0">バックアップ</h2><p class="note" style="margin-top:0">データはこの端末のSafari内に保存されます。機種変更や履歴・サイトデータの削除に備え、下の内容をコピーして「メモ」などに保管してください。復元するときは、保管した内容を貼り付けて「復元」を押します。</p><textarea id="bj">'+esc(JSON.stringify(items))+'</textarea><div class="row"><button class="btn g" id="cp">コピー</button><button class="btn" id="rs">この内容で復元</button></div>');
+  $('#bk').onclick=close;
+  $('#cp').onclick=async()=>{const t=$('#bj');try{await navigator.clipboard.writeText(t.value);alert('コピーしました')}catch(e){t.select();alert('選択しました。コピーしてください')}};
+  $('#rs').onclick=async()=>{
+    try{const a=JSON.parse($('#bj').value);if(!Array.isArray(a))throw 0;
+      for(const it of a){if(it&&it.id&&typeof it.title==='string')await put(it)}
+      alert('復元しました');close();
+    }catch(e){alert('内容を読み取れませんでした')}
+  };
+}
+$('#bkp').onclick=backup;
+$('#add').onclick=()=>editor();
+$('#q').oninput=render;
+$('#t1').onclick=()=>{tab=1;render()};
+$('#t2').onclick=()=>{tab=2;render()};
+loadLocal();setSt();render();connect();
+</script>
+</body>
+</html>
